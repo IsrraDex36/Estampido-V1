@@ -41,7 +41,7 @@ export function UnlimitedAdmin({ token }: { token: string }) {
   const error = save.error instanceof ApiError ? save.error.message : save.error ? "No se pudo guardar." : null;
 
   return (
-    <section className="space-y-3 rounded-3xl bg-stage p-5" aria-label="Sin límite de publicaciones">
+    <section className="h-full space-y-4 rounded-3xl bg-card p-5 ring-1 ring-border" aria-label="Sin límite de publicaciones">
       <div>
         <h2 className="text-[15px] font-semibold">Sin límite de publicaciones</h2>
         <p className="text-[13px] text-muted-foreground">

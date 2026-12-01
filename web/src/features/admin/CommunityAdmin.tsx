@@ -53,7 +53,7 @@ export function CommunityAdmin({ token }: { token: string }) {
     : items;
 
   return (
-    <section aria-label="Moderar la comunidad" className="space-y-4 rounded-3xl bg-muted/40 p-5 ring-1 ring-border/60">
+    <section aria-label="Moderar la comunidad" className="h-full space-y-4 rounded-3xl bg-card p-5 ring-1 ring-border">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-[15px] font-semibold">Comunidad</h2>

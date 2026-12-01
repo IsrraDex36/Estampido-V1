@@ -1,9 +1,11 @@
-import { ADMIN_UNLINK_CONFIRM, type AdminHealth, type AdminPairing } from "@contract";
-import { useQuery } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { ADMIN_UNLINK_CONFIRM, type AdminFeedback, type AdminHealth, type AdminPairing, type AdminReports } from "@contract";
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { CircleCheckIcon, Loader2Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { useCommunityStats } from "@/features/community/api/queries";
 import { ApiError, readJson } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { BackupsAdmin } from "./BackupsAdmin";
 import { CommunityAdmin } from "./CommunityAdmin";
 import { DefenseAdmin } from "./DefenseAdmin";
@@ -61,15 +63,12 @@ export function AdminPage() {
     setToken("");
   };
 
-  return (
-    <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-12">
-      <p className="font-pixel text-[10px] text-muted-foreground">ADMINISTRACIÓN</p>
-      <h1 className="display mt-2 text-4xl">Vincular el bot</h1>
-      <p className="mt-2 text-[14px] text-muted-foreground">
-        Conecta el WhatsApp que enviará los stickers. Solo para el dueño.
-      </p>
-
-      {!token || unauthorized || disabled ? (
+  if (!token || unauthorized || disabled) {
+    return (
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-12">
+        <p className="font-pixel text-[10px] text-muted-foreground">ADMINISTRACIÓN</p>
+        <h1 className="display mt-2 text-4xl">Panel</h1>
+        <p className="mt-2 text-[14px] text-muted-foreground">Solo para el dueño.</p>
         <form onSubmit={login} className="mt-8 space-y-3">
           <input
             type="password"
@@ -80,31 +79,129 @@ export function AdminPage() {
             className="h-11 w-full rounded-xl bg-muted/60 px-4 text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
           {unauthorized && <p className="text-[13px] text-destructive">Contraseña incorrecta.</p>}
-          {disabled && (
-            <p className="text-[13px] text-muted-foreground">
-              El panel no está disponible.
-            </p>
-          )}
+          {disabled && <p className="text-[13px] text-muted-foreground">El panel no está disponible.</p>}
           <Button type="submit" className="h-11 w-full rounded-full" disabled={draft.length < 1}>
             Entrar
           </Button>
         </form>
-      ) : (
-        <div className="mt-8 space-y-5">
-          <Status data={pairing.data} loading={pairing.isPending} token={token} onUnlinked={() => void pairing.refetch()} />
-          <DefenseAdmin token={token} />
-          <HealthPanel token={token} />
-          <BackupsAdmin token={token} />
-          <UnlimitedAdmin token={token} />
-          <ReportsAdmin token={token} />
-          <FeedbackAdmin token={token} />
-          <CommunityAdmin token={token} />
-          <Button variant="ghost" size="sm" className="rounded-full" onClick={logout}>
-            Salir
-          </Button>
+      </div>
+    );
+  }
+
+  // Bento dashboard: numbers on top, then cards sized by how much they hold.
+  return (
+    <div className="w-full py-8 sm:py-10">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="font-pixel text-[10px] text-muted-foreground">ADMINISTRACIÓN</p>
+          <h1 className="display mt-2 text-4xl sm:text-5xl">Panel</h1>
         </div>
-      )}
+        <Button variant="secondary" size="sm" className="rounded-full" onClick={logout}>
+          Salir
+        </Button>
+      </header>
+
+      <Kpis token={token} />
+
+      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <Cell className="md:col-span-2 xl:row-span-2">
+          <HealthPanel token={token} />
+        </Cell>
+        <Cell className="md:col-span-2">
+          <Status data={pairing.data} loading={pairing.isPending} token={token} onUnlinked={() => void pairing.refetch()} />
+        </Cell>
+        <Cell>
+          <DefenseAdmin token={token} />
+        </Cell>
+        <Cell>
+          <BackupsAdmin token={token} />
+        </Cell>
+        <Cell className="md:col-span-2 xl:row-span-2">
+          <FeedbackAdmin token={token} />
+        </Cell>
+        <Cell className="md:col-span-2">
+          <ReportsAdmin token={token} />
+        </Cell>
+        <Cell className="md:col-span-2">
+          <UnlimitedAdmin token={token} />
+        </Cell>
+        <Cell className="md:col-span-2 xl:col-span-4">
+          <CommunityAdmin token={token} />
+        </Cell>
+      </div>
     </div>
+  );
+}
+
+/** One bento cell: its card stretches to the row's height. */
+function Cell({ className, children }: { className?: string; children: ReactNode }) {
+  return <div className={cn("min-w-0 empty:hidden *:h-full", className)}>{children}</div>;
+}
+
+const auth = (token: string) => ({ authorization: `Bearer ${token}` });
+const healthQuery = (token: string) =>
+  queryOptions({
+    queryKey: ["admin", "health", token] as const,
+    queryFn: async ({ signal }) =>
+      readJson<AdminHealth>(await fetch("/api/admin/health", { headers: auth(token), signal })),
+    refetchInterval: 15_000,
+    retry: false,
+    meta: { errorMessage: false },
+  });
+
+/** Top row: the numbers worth a glance (same caches as the cards below). */
+function Kpis({ token }: { token: string }) {
+  const stats = useCommunityStats();
+  const health = useQuery(healthQuery(token));
+  // Same keys and requests as ReportsAdmin / FeedbackAdmin («nuevo» tab): shared cache.
+  const reports = useQuery({
+    queryKey: ["admin", "reports", token] as const,
+    queryFn: async ({ signal }) => readJson<AdminReports>(await fetch("/api/admin/reports", { headers: auth(token), signal })),
+    refetchInterval: 60_000,
+    retry: false,
+    meta: { errorMessage: false },
+  });
+  const feedback = useQuery({
+    queryKey: ["admin", "feedback", token, "nuevo"] as const,
+    queryFn: async ({ signal }) =>
+      readJson<AdminFeedback>(await fetch("/api/admin/feedback?status=nuevo", { headers: auth(token), signal })),
+    refetchInterval: 60_000,
+    retry: false,
+    meta: { errorMessage: false },
+  });
+  const n = (v: number | undefined) => (v === undefined ? "—" : new Intl.NumberFormat("es-MX").format(v));
+  const pending = reports.data?.items.length;
+  const unread = feedback.data?.unread;
+  const h = health.data ? HEALTH[health.data.status] : null;
+  const tiles: { label: string; value: ReactNode; alert?: boolean }[] = [
+    { label: "Stickers", value: n(stats.data?.stickers) },
+    { label: "Sonidos", value: n(stats.data?.sounds) },
+    { label: "Descargas", value: n(stats.data?.downloads) },
+    { label: "Reportes", value: n(pending), alert: (pending ?? 0) > 0 },
+    { label: "Comentarios nuevos", value: n(unread), alert: (unread ?? 0) > 0 },
+    {
+      label: "Vigilante",
+      value: h ? (
+        <span className="flex items-center gap-2 text-[17px]">
+          <span className={cn("size-2.5 rounded-full", h.dot)} aria-hidden />
+          {h.label}
+        </span>
+      ) : (
+        "—"
+      ),
+    },
+  ];
+  return (
+    <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+      {tiles.map((t) => (
+        <div key={t.label} className={cn("min-w-0 rounded-2xl bg-card p-4 ring-1 ring-border", t.alert && "ring-retro-a/50")}>
+          <dt className="truncate text-[12px] text-muted-foreground">{t.label}</dt>
+          <dd className={cn("mt-1 truncate text-2xl font-semibold tracking-tight tabular-nums", t.alert && "text-retro-a")}>
+            {t.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -121,14 +218,14 @@ function Status({
 }) {
   if (loading || !data) {
     return (
-      <div className="grid h-64 place-items-center rounded-3xl bg-stage">
+      <div className="grid h-full min-h-32 place-items-center rounded-3xl bg-card ring-1 ring-border">
         <Loader2Icon className="size-6 animate-spin text-muted-foreground" />
       </div>
     );
   }
   if (data.state === "connected") {
     return (
-      <div className="space-y-4 rounded-3xl bg-stage p-6">
+      <div className="h-full space-y-4 rounded-3xl bg-card p-5 ring-1 ring-border">
         <div className="flex items-center gap-3">
           <CircleCheckIcon className="size-8 shrink-0 text-sound" weight="fill" />
           <div className="min-w-0">
@@ -142,7 +239,7 @@ function Status({
   }
   if (data.state === "disabled") {
     return (
-      <div className="space-y-2 rounded-3xl bg-card p-6 ring-1 ring-border">
+      <div className="h-full space-y-2 rounded-3xl bg-card p-5 ring-1 ring-border">
         <p className="font-semibold">Bot del admin apagado (no hace falta)</p>
         <p className="text-[13px] text-muted-foreground">
           Cada persona vincula <b>su propio WhatsApp</b>: así entra a su cuenta y se manda los stickers a su chat «Tú».
@@ -157,7 +254,7 @@ function Status({
   }
   if (data.state === "blocked") {
     return (
-      <div className="space-y-4 rounded-3xl bg-destructive/10 p-6 ring-1 ring-destructive/40">
+      <div className="h-full space-y-4 rounded-3xl bg-destructive/10 p-5 ring-1 ring-destructive/40">
         <div>
           <p className="font-semibold text-destructive">WhatsApp rechazó el número del bot (403)</p>
           <p className="mt-1 text-[13px] text-muted-foreground">
@@ -177,7 +274,7 @@ function Status({
   }
   if (data.state === "qr") {
     return (
-      <div className="space-y-3">
+      <div className="mx-auto max-w-sm space-y-3">
         <div className="rounded-3xl bg-white p-4">
           <img
             src={`data:image/svg+xml;utf8,${encodeURIComponent(data.qrSvg)}`}
@@ -194,7 +291,7 @@ function Status({
   }
   if (data.state === "code") {
     return (
-      <div className="space-y-3 rounded-3xl bg-stage p-6 text-center">
+      <div className="h-full space-y-3 rounded-3xl bg-card p-6 text-center ring-1 ring-border">
         <p className="font-pixel text-[10px] text-muted-foreground">CÓDIGO DE VINCULACIÓN</p>
         <p className="font-mono text-4xl font-semibold tracking-[0.2em]">{data.code}</p>
         <p className="text-[13px] text-muted-foreground">
@@ -204,7 +301,7 @@ function Status({
     );
   }
   return (
-    <div className="rounded-3xl bg-stage p-6 text-[14px] text-muted-foreground">
+    <div className="h-full rounded-3xl bg-card p-5 text-[14px] text-muted-foreground ring-1 ring-border">
       {data.state === "offline" ? "El bot no está corriendo." : "Preparando la vinculación…"}
     </div>
   );
@@ -227,19 +324,12 @@ const ago = (t: number | null) => {
 
 /** Watchdog report: status, last activity, recent trouble. */
 function HealthPanel({ token }: { token: string }) {
-  const health = useQuery({
-    queryKey: ["admin", "health", token],
-    queryFn: async ({ signal }) =>
-      readJson<AdminHealth>(await fetch("/api/admin/health", { headers: { authorization: `Bearer ${token}` }, signal })),
-    refetchInterval: 15_000,
-    retry: false,
-    meta: { errorMessage: false },
-  });
+  const health = useQuery(healthQuery(token));
   const h = health.data;
   if (!h) return null;
   const s = HEALTH[h.status];
   return (
-    <section aria-label="Salud del bot" className="space-y-3 rounded-3xl bg-muted/40 p-5 ring-1 ring-border/60">
+    <section aria-label="Salud del bot" className="h-full space-y-4 rounded-3xl bg-card p-5 ring-1 ring-border">
       <div className="flex items-center justify-between">
         <h2 className="text-[15px] font-semibold">Vigilante</h2>
         <span className="flex items-center gap-2 text-[13px]">

@@ -25,7 +25,7 @@ export function DefenseAdmin({ token }: { token: string }) {
   const on = state.data?.on === true;
   return (
     <section
-      className={cn("space-y-2 rounded-3xl p-5", on ? "bg-retro-a/15 ring-1 ring-retro-a/40" : "bg-stage")}
+      className={cn("h-full space-y-2 rounded-3xl p-5 ring-1", on ? "bg-retro-a/15 ring-retro-a/40" : "bg-card ring-border")}
       aria-label="Modo defensa"
     >
       <div className="flex items-center justify-between gap-3">

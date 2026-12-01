@@ -41,7 +41,7 @@ export function BackupsAdmin({ token }: { token: string }) {
   const latest = items[0];
   if (list.data && !list.data.enabled) return null;
   return (
-    <section className="space-y-3 rounded-3xl bg-stage p-5" aria-label="Respaldos">
+    <section className="h-full space-y-4 rounded-3xl bg-card p-5 ring-1 ring-border" aria-label="Respaldos">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-[15px] font-semibold">Respaldos de la base</h2>
         <span className="text-[12px] text-muted-foreground">7 diarios + 4 semanales</span>

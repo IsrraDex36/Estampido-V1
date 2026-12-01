@@ -61,7 +61,7 @@ export function ReportsAdmin({ token }: { token: string }) {
 
   const items = reports.data?.items ?? [];
   return (
-    <section aria-label="Reportes" className="space-y-4 rounded-3xl bg-muted/40 p-5 ring-1 ring-border/60">
+    <section aria-label="Reportes" className="h-full space-y-4 rounded-3xl bg-card p-5 ring-1 ring-border">
       <div className="flex items-center justify-between">
         <h2 className="flex items-center gap-2 text-[15px] font-semibold">
           <FlagIcon className="size-4" /> Reportes

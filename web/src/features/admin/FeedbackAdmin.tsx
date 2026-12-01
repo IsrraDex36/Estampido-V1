@@ -48,7 +48,7 @@ export function FeedbackAdmin({ token }: { token: string }) {
   const items = list.data?.items ?? [];
 
   return (
-    <section aria-label="Comentarios" className="space-y-4 rounded-3xl bg-muted/40 p-5 ring-1 ring-border/60">
+    <section aria-label="Comentarios" className="h-full space-y-4 rounded-3xl bg-card p-5 ring-1 ring-border">
       <div className="flex items-center justify-between">
         <h2 className="text-[15px] font-semibold">💬 Comentarios</h2>
         {(list.data?.unread ?? 0) > 0 && (
