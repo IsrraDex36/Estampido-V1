@@ -274,7 +274,25 @@ const MIME: Record<string, string> = {
   ".woff": "font/woff",
   ".txt": "text/plain; charset=utf-8",
   ".webmanifest": "application/manifest+json",
+  ".mp4": "video/mp4",
+  ".jpg": "image/jpeg",
 };
+
+/** «bytes=a-b» / «bytes=a-» / «bytes=-n» → inclusive [start, end]; null = unsatisfiable. Pure. */
+export function parseRange(header: string, size: number): { start: number; end: number } | null {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!m || (m[1] === "" && m[2] === "") || size === 0) return null;
+  let start: number;
+  let end: number;
+  if (m[1] === "") {
+    start = Math.max(0, size - Number(m[2]));
+    end = size - 1;
+  } else {
+    start = Number(m[1]);
+    end = m[2] === "" ? size - 1 : Math.min(Number(m[2]), size - 1);
+  }
+  return start <= end && start < size ? { start, end } : null;
+}
 
 /** Safe file under root, or null (no traversal, no dotfiles). */
 export function resolveStatic(root: string, urlPath: string): string | null {
@@ -292,12 +310,28 @@ export function resolveStatic(root: string, urlPath: string): string | null {
 async function sendFile(c: Context, path: string, cache: string): Promise<Response | null> {
   const info = await stat(path).catch(() => null);
   if (!info?.isFile()) return null;
+  const headers: Record<string, string> = {
+    "Content-Type": MIME[extname(path).toLowerCase()] ?? "application/octet-stream",
+    "Cache-Control": cache,
+    "Accept-Ranges": "bytes",
+  };
+  // Video needs byte ranges (iPhone Safari won't play without them; seeking uses them).
+  const rangeHeader = c.req.header("range");
+  if (rangeHeader) {
+    const range = parseRange(rangeHeader, info.size);
+    if (!range) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${info.size}` } });
+    const body = Readable.toWeb(createReadStream(path, range)) as ReadableStream;
+    return new Response(body, {
+      status: 206,
+      headers: {
+        ...headers,
+        "Content-Length": String(range.end - range.start + 1),
+        "Content-Range": `bytes ${range.start}-${range.end}/${info.size}`,
+      },
+    });
+  }
   return new Response(Readable.toWeb(createReadStream(path)) as ReadableStream, {
-    headers: {
-      "Content-Type": MIME[extname(path).toLowerCase()] ?? "application/octet-stream",
-      "Content-Length": String(info.size),
-      "Cache-Control": cache,
-    },
+    headers: { ...headers, "Content-Length": String(info.size) },
   });
 }
 

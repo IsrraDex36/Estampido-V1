@@ -223,6 +223,22 @@ describe("Estampido web (real browser, real API)", () => {
     await page.close();
   });
 
+  it("«Crear» opens with the how-it-works video; it streams by ranges and moves to a button once a clip is in", async () => {
+    const { page, problems } = await openPage(browser, url);
+    await page.waitForSelector('button[aria-label^="Ver el video"]');
+    const range = await page.evaluate(async () => {
+      const r = await fetch("/tutorial/como-funciona.mp4", { headers: { range: "bytes=0-99" } });
+      return [r.status, r.headers.get("content-type"), (await r.arrayBuffer()).byteLength];
+    });
+    expect(range).toEqual([206, "video/mp4", 100]);
+    const input = await page.$('input[type=file][accept="video/*,image/*"]');
+    await input?.uploadFile(inject("clip"));
+    await page.waitForFunction(() => document.body.innerText.includes("Cómo funciona ·"));
+    expect(await page.$('button[aria-label^="Ver el video"]')).toBeNull();
+    expect(problems).toEqual([]);
+    await page.close();
+  });
+
   it("a very long file name never widens the layout (phone width)", async () => {
     const { copyFile, mkdtemp } = await import("node:fs/promises");
     const { tmpdir } = await import("node:os");

@@ -8,6 +8,7 @@ import {
   createServerApp,
   inlineScriptHashes,
   parseLimits,
+  parseRange,
   resolveStatic,
   waitText,
 } from "../../src/adapters/http/server.js";
@@ -292,6 +293,37 @@ describe("creating stickers: limits per person, not per neighbourhood", () => {
     expect(waitText(1)).toBe("1 s");
     expect(waitText(59_000)).toBe("59 s");
     expect(waitText(61_000)).toBe("2 min");
+  });
+});
+
+describe("video files (the tutorial on «Crear»)", () => {
+  it("parses byte ranges", () => {
+    expect(parseRange("bytes=0-", 10)).toEqual({ start: 0, end: 9 });
+    expect(parseRange("bytes=2-4", 10)).toEqual({ start: 2, end: 4 });
+    expect(parseRange("bytes=5-99", 10)).toEqual({ start: 5, end: 9 });
+    expect(parseRange("bytes=-3", 10)).toEqual({ start: 7, end: 9 });
+    for (const bad of ["bytes=10-", "bytes=4-2", "bytes=-", "items=0-1", "bytes=0-1,3-4"]) {
+      expect(parseRange(bad, 10), bad).toBeNull();
+    }
+  });
+
+  it("serves mp4 whole or by range (iPhone Safari needs 206)", async () => {
+    await mkdir(join(dist, "tutorial"), { recursive: true });
+    await writeFile(join(dist, "tutorial", "v.mp4"), "0123456789");
+    const app = createServerApp({ api: api(), webDist: dist, trustProxy: true });
+    const whole = await app.request("/tutorial/v.mp4");
+    expect(whole.status).toBe(200);
+    expect(whole.headers.get("content-type")).toBe("video/mp4");
+    expect(whole.headers.get("accept-ranges")).toBe("bytes");
+    expect(await whole.text()).toBe("0123456789");
+    const part = await app.request("/tutorial/v.mp4", { headers: { range: "bytes=2-5" } });
+    expect(part.status).toBe(206);
+    expect(part.headers.get("content-range")).toBe("bytes 2-5/10");
+    expect(part.headers.get("content-length")).toBe("4");
+    expect(await part.text()).toBe("2345");
+    const bad = await app.request("/tutorial/v.mp4", { headers: { range: "bytes=50-" } });
+    expect(bad.status).toBe(416);
+    expect(bad.headers.get("content-range")).toBe("bytes */10");
   });
 });
 
