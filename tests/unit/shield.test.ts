@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { clientIp } from "../../src/adapters/http/server.js";
-import { isCloudflareIp, Shield, type ShieldOptions } from "../../src/adapters/http/shield.js";
+import { isCloudflareIp, maskIp, Shield, type ShieldOptions } from "../../src/adapters/http/shield.js";
 
 function setup(over: Partial<ShieldOptions> = {}) {
   let now = 0;
@@ -54,6 +54,24 @@ describe("flood shield", () => {
     expect((await t.req("/fast", "b")).status).toBe(200); // others unaffected
     for (const g of t.gates) g();
     await Promise.all(pending);
+  });
+
+  it("a burst of parallel requests (a page full of images) is refused but never jails", async () => {
+    const t = setup({ maxInflight: 100 });
+    const pending = [t.req("/slow", "a"), t.req("/slow", "a")];
+    await new Promise((r) => setTimeout(r, 10));
+    for (let i = 0; i < 10; i++) expect((await t.req("/fast", "a")).status).toBe(429);
+    expect(t.shield.jailedIps()).toEqual([]);
+    for (const g of t.gates) g();
+    await Promise.all(pending);
+    expect((await t.req("/fast", "a")).status).toBe(200);
+  });
+
+  it("logs masked addresses only", () => {
+    expect(maskIp("187.190.12.34")).toBe("187.190.x.x");
+    expect(maskIp("::ffff:10.1.2.3")).toBe("10.1.x.x");
+    expect(maskIp("2806:2f0:9020:1:2:3:4:5")).toBe("2806:2f0:9020:…");
+    expect(maskIp("unknown")).toBe("?");
   });
 
   it("insisting after the limit → jailed for 15 min, then free again", async () => {

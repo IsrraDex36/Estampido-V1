@@ -266,6 +266,25 @@ describe("creating stickers: limits per person, not per neighbourhood", () => {
     expect((await app.request("/api/queue", { headers: as("8.8.8.8", "b") })).status).not.toBe(403);
   });
 
+  it("browsing never jails: reads over the limit are refused without strikes; community files have their own room", async () => {
+    const shield = new Shield({ ...DEFAULT_SHIELD, jailAfter: 2 });
+    const a = api();
+    a.get("/community/stickers", (c) => c.json({ items: [] }));
+    a.get("/community/files/:id/:name", (c) => c.body("x"));
+    const app = createServerApp({
+      api: a,
+      trustProxy: true,
+      shield,
+      limits: { api: { max: 3, windowMs: 60_000 }, files: { max: 50, windowMs: 60_000 } },
+    });
+    const get = (path: string) => app.request(path, { headers: ip("5.5.5.5") });
+    for (let i = 0; i < 3; i++) expect((await get("/api/community/stickers")).status).toBe(200);
+    for (let i = 0; i < 5; i++) expect((await get("/api/community/stickers")).status).toBe(429);
+    // Images don't spend the general budget, and the IP was never jailed.
+    for (let i = 0; i < 40; i++) expect((await get(`/api/community/files/s${i}/sticker.webp`)).status).toBe(200);
+    expect(shield.jailedIps()).toEqual([]);
+  });
+
   it("defaults are roomy: 40 per person and 200 per IP every 10 min", async () => {
     const app = createServerApp({ api: api(), trustProxy: true });
     for (let i = 0; i < 40; i++) expect((await convert(app, "9.9.9.1", "solo")).status).not.toBe(429);

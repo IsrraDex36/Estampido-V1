@@ -30,8 +30,11 @@ export interface ShieldOptions {
 
 export const DEFAULT_SHIELD: ShieldOptions = {
   maxInflight: 400,
-  maxInflightPerIp: 24,
-  perIp: { max: 1500, windowMs: 5 * 60_000 }, // a page load is ~30 requests: room for real use
+  // A browser opening «Comunidad» asks for ~30 files at once over HTTP/2, and a
+  // whole neighbourhood can share one IP on mobile data (CGNAT): room for that.
+  maxInflightPerIp: 64,
+  // «Comunidad» is ~80 requests per view (one per sticker image): room for a crowd.
+  perIp: { max: 4000, windowMs: 5 * 60_000 },
   jailAfter: 40,
   jailWindowMs: 60_000,
   jailMs: 15 * 60_000,
@@ -63,12 +66,15 @@ export class Shield {
   }
 
   /** Called by the API rate limits too: being limited counts as a strike. */
-  strike(ip: string): void {
+  strike(ip: string, why = "límite"): void {
     const t = this.now();
     this.strikes.take(ip, t);
     // The jailAfter-th strike inside the window jails (peek > 0 = window full).
     if (this.strikes.peek(ip, t) > 0) {
-      if (!this.jailed.has(ip)) this.stats.jailedTotal++;
+      if (!this.jailed.has(ip)) {
+        this.stats.jailedTotal++;
+        console.warn(`[escudo] IP ${maskIp(ip)} bloqueada ${Math.round(this.o.jailMs / 60_000)} min (${why})`);
+      }
       this.jailed.set(ip, this.now() + this.o.jailMs);
       if (this.jailed.size > 50_000) this.sweep();
     }
@@ -104,10 +110,15 @@ export class Shield {
         return c.text("El servidor está ocupado. Intenta en unos segundos.", 503, { "Retry-After": "10" });
       }
       const mine = this.perIpInflight.get(ip) ?? 0;
-      const overRate = this.rate.take(ip, this.now()) > 0;
-      if (mine >= this.o.maxInflightPerIp || overRate) {
+      if (mine >= this.o.maxInflightPerIp) {
+        // Too many at once: a burst (a page full of images), not an attack by
+        // itself. Refuse this one, never a strike.
         this.stats.rejectedIp++;
-        this.strike(ip);
+        return c.text("Demasiadas solicitudes a la vez. Intenta en unos segundos.", 429, { "Retry-After": "5" });
+      }
+      if (this.rate.take(ip, this.now()) > 0) {
+        this.stats.rejectedIp++;
+        this.strike(ip, "flood");
         return c.text("Demasiadas solicitudes.", 429, { "Retry-After": "30" });
       }
       this.inflight++;
@@ -126,6 +137,14 @@ export class Shield {
   get inFlight(): number {
     return this.inflight;
   }
+}
+
+/** «187.190.x.x» / «2806:2f0:…»: enough to tell attackers apart in the logs, not a full address. Pure. */
+export function maskIp(ip: string): string {
+  const clean = ip.replace(/^::ffff:/, "");
+  if (isIPv4(clean)) return clean.split(".").slice(0, 2).concat("x", "x").join(".");
+  if (isIPv6(clean)) return `${clean.split(":").slice(0, 3).join(":")}:…`;
+  return "?";
 }
 
 // ── trusting the client IP ──────────────────────────────────────────────────

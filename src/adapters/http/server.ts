@@ -72,7 +72,10 @@ export const DEFAULT_LIMITS = {
   ttsBrowser: { max: 6, windowMs: MIN },
   tts: { max: 60, windowMs: MIN },
   adminFail: { max: 10, windowMs: 10 * MIN }, // wrong /admin passwords only (polling is free)
-  api: { max: 600, windowMs: 10 * MIN }, // everything else under /api
+  // Community images/sounds: immutable files, one per sticker on screen (a scroll
+  // through «Comunidad» is hundreds). Cheap to serve and cached for a year.
+  files: { max: 5000, windowMs: 10 * MIN },
+  api: { max: 1500, windowMs: 10 * MIN }, // everything else under /api
 } as const;
 export type LimitName = keyof typeof DEFAULT_LIMITS;
 
@@ -105,6 +108,7 @@ const RULES: {
   { name: "report", method: "POST", path: /^\/api\/community\/stickers\/[^/]+\/report$/ },
   { name: "play", method: "POST", path: /^\/api\/community\/stickers\/[^/]+\/play$/ },
   { name: "feedback", method: "POST", path: /^\/api\/feedback$/ },
+  { name: "files", method: "GET", path: /^\/api\/community\/files\//, noStrike: true },
   { name: "tts", method: "POST", path: /^\/api\/tts$/, perBrowser: "ttsBrowser", noStrike: true },
   { name: "favorite", method: "PUT", path: /^\/api\/(creators\/[^/]+\/follow|me\/packs\/)/ },
   { name: "favorite", method: "DELETE", path: /^\/api\/(creators\/[^/]+\/follow|me\/packs\/)/ },
@@ -170,7 +174,10 @@ function rateLimits(opts: ServerOptions): MiddlewareHandler {
     const rule = RULES.find((r) => r.method === c.req.method && r.path.test(path));
     const name: LimitName = rule?.name ?? "api";
     const limited = (wait: number, message: string) => {
-      if (!rule?.noStrike) opts.shield?.strike(ip); // insisting after a limit leads to a temporary block
+      // Insisting after a limit leads to a temporary block. Reads (GET) never
+      // strike: a browser re-fetching a page is not an attack (the shield's
+      // own per-IP rate still catches real floods).
+      if (!rule?.noStrike && c.req.method !== "GET") opts.shield?.strike(ip, `límite ${name}`);
       c.header("Retry-After", String(Math.ceil(wait / 1000)));
       return c.json(fail("rate_limited", message), 429);
     };
