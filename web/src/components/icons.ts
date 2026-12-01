@@ -73,6 +73,7 @@ export {
   TrashIcon as Trash2Icon,
   TrophyIcon,
   UploadSimpleIcon as UploadIcon,
+  UserSoundIcon as SpeakIcon,
   UsersThreeIcon as CommunityIcon,
   WarningCircleIcon as CircleAlertIcon,
   WarningIcon as TriangleAlertIcon,

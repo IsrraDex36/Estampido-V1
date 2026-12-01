@@ -13,6 +13,7 @@ import { TextOptions } from "./options/TextOptions";
 import { SegmentControls } from "./segment/SegmentControls";
 import { useSegment } from "./segment/useSegment";
 import { SETTINGS_TABS, type TabId } from "./settingsTabList";
+import { TTS_FILE_PREFIX } from "../api/tts";
 import { LOOK_LABELS } from "../model/look";
 import { VOICE_LABELS } from "../model/voice";
 
@@ -55,7 +56,9 @@ function useTabSummaries(): { values: Record<TabId, string>; attention: Partial<
         ? "Comunidad"
         : s.audioName.startsWith("Grabación")
           ? "Tu voz"
-          : "Archivo"
+          : s.audioName.startsWith(TTS_FILE_PREFIX)
+            ? "Voz texto"
+            : "Archivo"
       : s.kind === "video"
         ? "Del video"
         : "Elige uno";

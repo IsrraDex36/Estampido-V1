@@ -185,6 +185,44 @@ describe("Estampido web (real browser, real API)", () => {
     await page.close();
   });
 
+  // Needs Piper (Docker image, or SVA_PIPER_BIN + SVA_PIPER_VOICES locally).
+  it.skipIf(!process.env.SVA_PIPER_BIN)("text to speech becomes the sticker's sound (phone width)", async () => {
+    const { page, problems } = await openPage(browser, url, { width: 390, height: 844 });
+    const shot = (name: string) =>
+      process.env.E2E_SHOTS ? page.screenshot({ path: `${process.env.E2E_SHOTS}/${name}.png` }) : null;
+    const input = await page.$('input[type=file][accept="video/*,image/*"]');
+    await input?.uploadFile(inject("clip"));
+    await page.waitForSelector("video");
+    await clickButtonWithText(page, "Sonido", "[role=tab]");
+    await page.waitForFunction(() => document.body.innerText.includes("Texto a voz")); // voices loaded
+    await clickButtonWithText(page, "Escribir");
+    await page.waitForSelector("[role=dialog] textarea");
+    await page.type("[role=dialog] textarea", "¡Ya llegó el que andaba ausente!");
+    await page.$eval("[role=dialog] [role=radio]:nth-child(2)", (b) => (b as HTMLButtonElement).click());
+    await page.waitForSelector("[role=dialog] [role=radio][aria-checked=true]:nth-child(2)");
+    await shot("tts-dialog");
+    // Listen: generates once (headless may not play audio, so only the request is checked).
+    const generated = page.waitForResponse((r) => r.url().endsWith("/api/tts") && r.status() === 200);
+    await clickButtonWithText(page, "Escuchar", "[role=dialog] button");
+    expect((await generated).headers()["content-type"]).toBe("audio/wav");
+    await page.waitForFunction(() => !document.querySelector("[role=dialog]")?.textContent?.includes("Generando"));
+    await clickButtonWithText(page, "Usar esta voz", "[role=dialog] button");
+    await page.waitForFunction(() => document.body.innerText.includes("Voz por texto"));
+    expect(await page.evaluate(() => document.body.innerText)).toMatch(/Voz - ¡Ya llegó el que andaba ausen/);
+    expect(await horizontalOverflow(page)).toBe(0);
+    await shot("tts-chosen");
+    await clickButtonWithText(page, "Crear sticker");
+    await page.waitForFunction(() => document.body.innerText.includes("Disponible hasta"), { timeout: 90_000 });
+    const sound = await page.evaluate(
+      () =>
+        [...document.querySelectorAll("dl dt")].find((d) => d.textContent === "Sonido")?.nextElementSibling
+          ?.textContent,
+    );
+    expect(sound).toMatch(/^0:0[1-9]/);
+    expect(problems).toEqual([]);
+    await page.close();
+  });
+
   it("a very long file name never widens the layout (phone width)", async () => {
     const { copyFile, mkdtemp } = await import("node:fs/promises");
     const { tmpdir } = await import("node:os");

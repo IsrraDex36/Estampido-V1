@@ -6,6 +6,7 @@ import {
   type IconProps,
   MicIcon,
   SoundLibraryIcon,
+  SpeakIcon,
   UploadIcon,
   VideoIcon,
   XIcon,
@@ -23,13 +24,22 @@ import { GroupedList, SwitchListRow } from "../ui/GroupedList";
 import { VoiceEffects } from "./VoiceEffects";
 import { type AudioWindowChange, AudioWindowEditor } from "./AudioWindowEditor";
 import { CommunitySoundPicker } from "./CommunitySoundPicker";
+import { TTS_FILE_PREFIX, useTtsAvailable } from "../../api/tts";
+import { TextToSpeechDialog } from "./TextToSpeechDialog";
 import { RecordingPanel } from "./VoiceRecorder";
 
-type Source = "voice" | "community" | "file";
+type Source = "voice" | "tts" | "community" | "file";
 const sourceOf = (file: File, community: boolean): Source =>
-  community ? "community" : file.name.startsWith("Grabación") ? "voice" : "file";
+  community
+    ? "community"
+    : file.name.startsWith("Grabación")
+      ? "voice"
+      : file.name.startsWith(TTS_FILE_PREFIX) && file.type === "audio/wav"
+        ? "tts"
+        : "file";
 const SOURCE_ICON: Record<Source, (p: IconProps) => ReactNode> = {
   voice: (p) => <MicIcon {...p} />,
+  tts: (p) => <SpeakIcon {...p} />,
   community: (p) => <SoundLibraryIcon {...p} />,
   file: (p) => <UploadIcon {...p} />,
 };
@@ -163,7 +173,13 @@ function ChosenSound({
 }) {
   const Icon = SOURCE_ICON[source];
   const title =
-    source === "community" ? `De la comunidad · «${communityTitle ?? ""}»` : source === "voice" ? "Tu grabación" : "Archivo propio";
+    source === "community"
+      ? `De la comunidad · «${communityTitle ?? ""}»`
+      : source === "voice"
+        ? "Tu grabación"
+        : source === "tts"
+          ? "Voz por texto"
+          : "Archivo propio";
   return (
     <div className="flex items-center gap-3">
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-sound-soft text-sound">
@@ -209,6 +225,7 @@ function SourcePicker({
 }) {
   const pickerRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
+  const tts = useTtsAvailable();
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setDragging(false);
@@ -249,7 +266,7 @@ function SourcePicker({
         </p>
       )}
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className={cn("grid gap-2", tts ? "grid-cols-2 min-[440px]:grid-cols-4" : "grid-cols-3")}>
         <SourceTile
           icon={<MicIcon weight="duotone" />}
           title={requesting ? "Permiso…" : "Grabar"}
@@ -257,6 +274,12 @@ function SourcePicker({
           disabled={disabled || requesting}
           onClick={onRecord}
         />
+        {tts && (
+          <TextToSpeechDialog
+            disabled={disabled}
+            trigger={<SourceTile icon={<SpeakIcon weight="duotone" />} title="Escribir" detail="Texto a voz" disabled={disabled} />}
+          />
+        )}
         <CommunitySoundPicker
           disabled={disabled}
           trigger={<SourceTile icon={<SoundLibraryIcon weight="duotone" />} title="Comunidad" detail="Populares" disabled={disabled} />}

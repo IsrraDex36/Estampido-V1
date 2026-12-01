@@ -68,12 +68,15 @@ export const DEFAULT_LIMITS = {
   report: { max: 20, windowMs: 60 * MIN },
   play: { max: 400, windowMs: 10 * MIN }, // counted once per person/day anyway
   feedback: { max: 10, windowMs: 60 * MIN },
+  // Text to speech: per browser (one person) with a roomy per-IP backstop (CGNAT).
+  ttsBrowser: { max: 6, windowMs: MIN },
+  tts: { max: 60, windowMs: MIN },
   adminFail: { max: 10, windowMs: 10 * MIN }, // wrong /admin passwords only (polling is free)
   api: { max: 600, windowMs: 10 * MIN }, // everything else under /api
 } as const;
 export type LimitName = keyof typeof DEFAULT_LIMITS;
 
-type RuleName = Exclude<LimitName, "api" | "adminFail" | "convertBrowser" | "slotBrowser">;
+type RuleName = Exclude<LimitName, "api" | "adminFail" | "convertBrowser" | "slotBrowser" | "ttsBrowser">;
 const RULES: {
   name: RuleName;
   method: string;
@@ -102,6 +105,7 @@ const RULES: {
   { name: "report", method: "POST", path: /^\/api\/community\/stickers\/[^/]+\/report$/ },
   { name: "play", method: "POST", path: /^\/api\/community\/stickers\/[^/]+\/play$/ },
   { name: "feedback", method: "POST", path: /^\/api\/feedback$/ },
+  { name: "tts", method: "POST", path: /^\/api\/tts$/, perBrowser: "ttsBrowser", noStrike: true },
   { name: "favorite", method: "PUT", path: /^\/api\/(creators\/[^/]+\/follow|me\/packs\/)/ },
   { name: "favorite", method: "DELETE", path: /^\/api\/(creators\/[^/]+\/follow|me\/packs\/)/ },
   { name: "account", method: "POST", path: /^\/api\/me\/packs$/ },
@@ -174,10 +178,21 @@ function rateLimits(opts: ServerOptions): MiddlewareHandler {
       // The browser's own quota first (peek: a refused request costs the IP nothing).
       const browser = `${ip}|${clientHash(c.req.header(CLIENT_HEADER)) ?? "-"}`;
       const mine = limiters[rule.perBrowser].peek(browser);
-      if (mine > 0) return limited(mine, `Creaste muchos stickers seguidos. Puedes crear otro en ${waitText(mine)}.`);
+      const voices = name === "tts";
+      if (mine > 0) {
+        return limited(
+          mine,
+          voices
+            ? `Generaste muchas voces seguidas. Puedes generar otra en ${waitText(mine)}.`
+            : `Creaste muchos stickers seguidos. Puedes crear otro en ${waitText(mine)}.`,
+        );
+      }
       const shared = limiters[name].take(ip);
       if (shared > 0) {
-        return limited(shared, `Mucha gente en tu red está creando stickers ahora. Intenta en ${waitText(shared)}.`);
+        return limited(
+          shared,
+          `Mucha gente en tu red está ${voices ? "generando voces" : "creando stickers"} ahora. Intenta en ${waitText(shared)}.`,
+        );
       }
       limiters[rule.perBrowser].take(browser);
       return next();

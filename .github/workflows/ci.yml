@@ -102,6 +102,12 @@ jobs:
           curl -fsS http://127.0.0.1:8787/api/community/stats | grep -q '"stickers"'
           docker exec est /opt/ffmpeg/bin/ffmpeg -hide_banner -encoders | grep -q libwebp_anim
           docker exec est sh -c 'test -d /data && echo volume dir ok'
+          curl -fsS http://127.0.0.1:8787/api/tts/voices | grep -q '"mx-hombre"'
+          for v in mx-mujer mx-hombre es-mujer es-hombre; do
+            curl -fsS -X POST -H 'content-type: application/json' -H 'x-estampido-client: 44444444-4444-4444-8444-444444444444' \
+              -d "{\"text\":\"Hola\",\"voice\":\"$v\"}" http://127.0.0.1:8787/api/tts -o "/tmp/$v.wav"
+            test "$(head -c 4 "/tmp/$v.wav")" = "RIFF"
+          done
 
       - name: Logs
         if: always()

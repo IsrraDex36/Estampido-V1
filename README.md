@@ -41,7 +41,7 @@ _Estampa + estampido._ Estampido genera **stickers con sonido nativos** de Whats
 
 - **Recortador estilo WhatsApp/Instagram**: tira de fotogramas, marco con bordes arrastrables y reproducción en bucle del tramo elegido. Videos de hasta **3 min**.
 - **Tiempo preciso**: tarjetas de inicio y fin con el cuadro real, ajuste fino de ±0.1 s, duraciones rápidas y un **medidor de fluidez** que explica el equilibrio con el límite de 500 KB.
-- **Sonido a tu gusto**: el del video, **tu voz grabada** desde el navegador, un archivo propio o un **sonido de la comunidad**. Se recorta sobre la forma de onda (hasta 0.5 s) y se escucha antes de crear.
+- **Sonido a tu gusto**: el del video, **tu voz grabada** desde el navegador, **voz por texto** (escribes la frase y eliges entre 4 voces en español; se genera con [Piper](https://github.com/rhasspy/piper) en el propio servidor y no se guarda), un archivo propio o un **sonido de la comunidad**. Se recorta sobre la forma de onda (hasta 0.5 s) y se escucha antes de crear.
 - **Estilo**: «Llenar» con **encuadre libre** (arrastrar y zoom de 1× a 4×) o «Completo» con **fondo** transparente, desenfocado o de cualquier color, todo con **vista previa en vivo**.
 - **Texto y emojis**: texto de meme con 18 tipografías, 4 estilos (contorno, sombra, caja, neón) y cualquier color; arrástralo a donde quieras y agrega hasta 6 emojis como capas. La vista previa es el mismo dibujo que se sube.
 - **Efectos**: 14 efectos de voz (ardilla, robot, eco, fantasma…) con «Escuchar» antes de crear, y 10 filtros de color más espejo.

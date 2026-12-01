@@ -6,6 +6,7 @@ import type { CommunityFilters } from "@/features/community/store/filters";
  * Keys contain every variable their query function uses.
  */
 export const queryKeys = {
+  tts: { voices: ["tts", "voices"] as const },
   bot: { status: ["bot", "status"] as const, link: ["bot", "link"] as const },
   account: {
     all: ["account"] as const,

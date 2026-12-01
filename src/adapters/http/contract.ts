@@ -647,3 +647,25 @@ export interface PackDetail extends PackSummary {
   /** The viewer owns it (can edit). */
   mine: boolean;
 }
+
+// ── Text to speech («Escribir» in the sound tab) ─────────────────────────
+
+/** Spoken text: short (a sticker plays a few seconds). */
+export const TTS_LIMITS = { maxChars: 200 } as const;
+
+export interface TtsVoice {
+  id: string;
+  /** «Mujer · México». */
+  label: string;
+}
+
+/** GET /api/tts/voices. Empty when the server has no speech engine. */
+export interface TtsVoices {
+  voices: TtsVoice[];
+}
+
+/** POST /api/tts → audio/wav. */
+export interface TtsRequest {
+  text: string;
+  voice: string;
+}

@@ -54,6 +54,8 @@ import { OgImages } from "./social/og.js";
 import { stampForPack } from "./social/packStamp.js";
 import { SocialRepo } from "./social/repo.js";
 import { socialRoutes } from "./social/routes.js";
+import { createPiper, type TtsEngine } from "./tts/piper.js";
+import { ttsRoutes } from "./tts/routes.js";
 
 export interface AppDeps {
   bot?: BotClient;
@@ -96,6 +98,8 @@ export interface AppDeps {
   jobTimeoutSec?: number;
   /** Inject a queue (tests). */
   queue?: ConversionQueue;
+  /** Text to speech (default: local Piper if installed; null = off). */
+  tts?: TtsEngine | null;
 }
 
 export { clientHash } from "./client.js";
@@ -330,6 +334,19 @@ export function createApp(deps: AppDeps = {}): ApiApp {
   const moderation = deps.moderation ?? new ModerationRepo(communityRepo);
   app.route("/", moderationRoutes({ moderation, accounts, adminDenied }));
   // Feedback box (anyone) + admin inbox.
+  app.route(
+    "/",
+    ttsRoutes({
+      engine:
+        deps.tts !== undefined
+          ? deps.tts
+          : createPiper({
+              bin: process.env.SVA_PIPER_BIN ?? "/opt/piper/piper",
+              voicesDir: process.env.SVA_PIPER_VOICES ?? "/opt/piper/voices",
+            }),
+      resources: deps.resources,
+    }),
+  );
   app.route("/", feedbackRoutes({ feedback: deps.feedback ?? new FeedbackRepo(communityRepo), adminDenied }));
 
   app.get("/admin/community", async (c) => {

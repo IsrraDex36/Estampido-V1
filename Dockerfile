@@ -20,6 +20,26 @@ RUN curl -fsSL https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ff
 ENV FFMPEG_PATH=/opt/ffmpeg/bin/ffmpeg \
     FFPROBE_PATH=/opt/ffmpeg/bin/ffprobe
 
+# Piper: offline text to speech («Escribir» in the sound tab). Runs on this
+# server only: the text never leaves it. Short path on purpose (espeak-ng
+# breaks on long data paths). Voices: rhasspy/piper-voices v1.0.0.
+ARG PIPER_VOICES_URL=https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/es
+RUN curl -fsSL https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz -o /tmp/piper.tgz \
+  && tar -xzf /tmp/piper.tgz -C /opt \
+  && rm /tmp/piper.tgz \
+  && mkdir -p /opt/piper/voices \
+  && for v in es_MX/claude/high/es_MX-claude-high es_MX/ald/medium/es_MX-ald-medium es_ES/sharvard/medium/es_ES-sharvard-medium; do \
+       n="$(basename "$v")"; \
+       curl -fsSL "$PIPER_VOICES_URL/$v.onnx" -o "/opt/piper/voices/$n.onnx" \
+       && curl -fsSL "$PIPER_VOICES_URL/$v.onnx.json" -o "/opt/piper/voices/$n.onnx.json" || exit 1; \
+     done \
+  && sed -i 's/"PhonemeType.ESPEAK"/"espeak"/' /opt/piper/voices/es_MX-ald-medium.onnx.json \
+  && echo "Hola" | /opt/piper/piper --model /opt/piper/voices/es_MX-claude-high.onnx --output_file /tmp/piper-check.wav \
+  && test "$(head -c 4 /tmp/piper-check.wav)" = "RIFF" \
+  && rm /tmp/piper-check.wav
+ENV SVA_PIPER_BIN=/opt/piper/piper \
+    SVA_PIPER_VOICES=/opt/piper/voices
+
 WORKDIR /app
 
 # Dependencies first (cached layer). tsx (dev dep) runs the TypeScript entry points.
