@@ -32,14 +32,18 @@ export const STICKER_LIMITS = {
    * the chat while their sound keeps going.
    */
   whatsappMaxAnimationSec: 10,
-  /** Target frame rate for animated stickers. */
-  defaultFps: 15,
+  /**
+   * Target frame rate for animated stickers: 20 reads as fluid motion (15
+   * looked choppy next to WhatsApp's own video stickers). Reached whenever
+   * the byte limit allows it at a decent look.
+   */
+  defaultFps: 20,
   /**
    * Frame-rate STANDARD: an animated sticker never goes under this while
    * detail/quality can still be lowered (sources slower than this keep their
    * own rate). Only clips too long for the byte limit drop below it, with a warning.
    */
-  standardFps: 14,
+  standardFps: 15,
   /** Absolute floor for those over-long clips. */
   minFps: 0.5,
 } as const;

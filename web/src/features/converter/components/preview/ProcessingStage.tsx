@@ -83,7 +83,7 @@ function Working({ expectedSec }: { expectedSec: number }) {
         </div>
       )}
       <p className="text-[13px] leading-snug text-muted-foreground">
-        Ajustamos calidad y nitidez para que entre en el límite a 14–15 fps, y preparamos el sonido.
+        Ajustamos calidad y nitidez para que entre en el límite a 15–20 fps, y preparamos el sonido.
       </p>
     </div>
   );

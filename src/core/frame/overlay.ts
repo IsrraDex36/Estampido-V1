@@ -8,10 +8,10 @@
  */
 export const OVERLAY_OUT = "[sva_out]";
 
-export function overlayGraph(chain: string, size: number): string {
+export function overlayGraph(chain: string, size: number, outFormat = "rgba"): string {
   return [
     `[0:v]${chain}[sva_base]`,
     `[1:v]scale=${size}:${size}:flags=bicubic,format=rgba[sva_ov]`,
-    `[sva_base][sva_ov]overlay=0:0:format=auto:eof_action=repeat,format=rgba${OVERLAY_OUT}`,
+    `[sva_base][sva_ov]overlay=0:0:format=auto:eof_action=repeat,format=${outFormat}${OVERLAY_OUT}`,
   ].join(";");
 }

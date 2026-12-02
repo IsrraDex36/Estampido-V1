@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { DEFAULT_FIT, STICKER_LIMITS } from "../config/limits.js";
 import { throwIfCancelled } from "../core/errors.js";
 import { fitFpsFirst } from "../core/optimize/fpsFirst.js";
-import type { MediaInfo } from "../core/probe/probe.js";
+import { hasAlphaChannel, type MediaInfo } from "../core/probe/probe.js";
 import { encodeVideo } from "../core/video/encodeVideo.js";
 import { resolveSegment } from "../core/video/segment.js";
 import { totalDurationMs } from "../core/webp/inspect.js";
@@ -77,6 +77,15 @@ export async function convertAnimated(
       : null;
   const animSec = stretch ?? segment.durationSec;
 
+  // Fully opaque output (video without alpha, filling the square or padded
+  // with a color/blur) → conditional replenishment: much better quality per
+  // byte. Transparent padding / transparent GIFs keep the plain encoder.
+  const fit = opts.fit ?? DEFAULT_FIT;
+  const replenish =
+    kind === "video" &&
+    !hasAlphaChannel(source.pixFmt) &&
+    (fit === "crop" || (opts.background !== undefined && opts.background !== "transparent"));
+
   const webpPath = join(opts.outDir, `${name}.webp`);
   const probePath = join(opts.outDir, `${name}.probe.webp`);
   const fitted = await fitFpsFirst(
@@ -87,8 +96,9 @@ export async function convertAnimated(
         output,
         startSec: segment.startSec,
         durationSec: req.durationSec,
-        fit: opts.fit ?? DEFAULT_FIT,
+        fit,
         background: opts.background,
+        replenish,
         crop: opts.crop,
         quality: req.quality,
         fps: req.fps,

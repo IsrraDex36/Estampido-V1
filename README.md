@@ -51,7 +51,7 @@ _Estampa + estampido._ Estampido genera **stickers con sonido nativos** de Whats
 ### Calidad
 
 - **Siempre dentro del límite de WhatsApp**: WebP de 512×512 y ≤ 500 KB (estáticos ≤ 100 KB), con frames uniformes. Hay un modo **Calidad alta** de hasta 1 MB, solo para descargar (más de 500 KB suele trabarse en WhatsApp). La duración guía a 3–10 s (WhatsApp anima hasta 10 s); lo más largo se marca como «solo para descargar».
-- **Estándar de 14–15 fps**: hasta 10 s, si el sticker pesa se ajustan la calidad y la nitidez (el lienzo sigue siendo 512×512), nunca la fluidez. Solo los clips más largos bajan de 14 fps, con aviso.
+- **Fluidez de 15–20 fps**: hasta 10 s, si el sticker pesa se ajustan primero la calidad y la nitidez (el lienzo sigue siendo 512×512) y después la fluidez. Los bloques que no cambian entre cuadros se reutilizan (_conditional replenishment_), así el peso se va en lo que se mueve. Solo los clips más largos o con muchísimo detalle bajan de 15 fps, con aviso.
 - **Audio robusto**: elige la pista correcta, recorta silencios, nivela el audio bajo (hasta +20 dB) y lo sincroniza con la imagen.
 
 ### Entrega y comunidad
@@ -215,7 +215,7 @@ flowchart TB
     API --> PIPE[Pipeline<br/>convertToSoundSticker]
     BOT --> PIPE
     CLI --> PIPE
-    PIPE --> CORE[Núcleo<br/>probe · video · audio · imagen · encuadre · optimizador 14–15 fps · EXIF]
+    PIPE --> CORE[Núcleo<br/>probe · video · audio · imagen · encuadre · optimizador 15–20 fps · EXIF]
     CORE --> FF[(FFmpeg)]
     API -.control local.-> BOT
 ```

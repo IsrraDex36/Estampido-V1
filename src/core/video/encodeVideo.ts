@@ -43,6 +43,12 @@ export interface EncodeVideoOptions {
   overlay?: string;
   /** Color look and mirror, applied before framing. */
   adjust?: FrameAdjust;
+  /**
+   * Reuse unchanged blocks between frames (conditional replenishment). Only
+   * for fully OPAQUE stickers: ffmpeg's implementation drops the alpha of
+   * the first frame (transparent padding turns black).
+   */
+  replenish?: boolean;
   signal?: AbortSignal;
 }
 
@@ -59,6 +65,8 @@ export function buildVideoFilter(
   const d = Math.max(16, Math.round(detail / 2) * 2);
   return [`fps=${fps}`, ...buildFitFilter(fit, d, background, crop), `scale=${size}:${size}:flags=bicubic`].join(",");
 }
+
+const REPLENISH_FORMAT = "yuv420p";
 
 /** Build the full ffmpeg arg list. Exported for unit testing. */
 export function buildVideoArgs(opts: EncodeVideoOptions): string[] {
@@ -84,7 +92,11 @@ export function buildVideoArgs(opts: EncodeVideoOptions): string[] {
     "-y",
     // Output seeking goes after every input (before them it would apply to the overlay).
     ...(opts.seek === "output" ? ["-i", opts.input, ...overlay, ...trim] : [...trim, "-i", opts.input, ...overlay]),
-    ...(opts.overlay ? ["-filter_complex", overlayGraph(chain, size), "-map", OVERLAY_OUT] : ["-vf", chain]),
+    // Conditional replenishment only works on YUV frames (with RGBA ffmpeg
+    // silently ignores it), so those encodes get YUV; the rest keep RGBA.
+    ...(opts.overlay
+      ? ["-filter_complex", overlayGraph(chain, size, opts.replenish ? REPLENISH_FORMAT : "rgba"), "-map", OVERLAY_OUT]
+      : ["-vf", opts.replenish ? `${chain},format=${REPLENISH_FORMAT}` : chain]),
     "-an",
     // Constant frame rate → uniform frame durations (variable ones get rejected by WhatsApp).
     "-fps_mode",
@@ -95,12 +107,19 @@ export function buildVideoArgs(opts: EncodeVideoOptions): string[] {
     "0",
     // "picture" tuning (SNS/filter): ~5–10 % smaller at the same PSNR vs the
     // default, at no extra encode time → the fps optimizer fits more frames.
-    // (compression_level 6 saves similar but encodes ~50× slower; cr_threshold
-    // and pre-denoise measured no gain.)
+    // (compression_level 6 saves similar but encodes ~50× slower; pre-denoise
+    // measured no gain.)
     "-preset",
     "picture",
     "-quality",
     String(quality),
+    // Conditional replenishment: blocks that barely changed since the last
+    // frame are kept from it (transparent in the new frame) instead of being
+    // re-encoded, so the bytes go to what moves. Measured at the same 470 KB:
+    // SSIM 0.46 → 0.64 (10 s busy clip, now at 20 fps instead of 15) and
+    // 0.83 → 0.91 (calm 5 s scene). 16 px blocks beat 8 and 32; threshold 5
+    // scores like 10 while leaving fewer stale blocks behind moving edges.
+    ...(opts.replenish ? ["-cr_threshold", "5", "-cr_size", "16"] : []),
     "-compression_level",
     "4",
     "-loop",

@@ -2,8 +2,8 @@ import { readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { STICKER_LIMITS } from "../../src/config/limits.js";
-import { probe } from "../../src/core/probe/probe.js";
-import { encodeVideo } from "../../src/core/video/encodeVideo.js";
+import { hasAlphaChannel, probe } from "../../src/core/probe/probe.js";
+import { buildVideoArgs, encodeVideo } from "../../src/core/video/encodeVideo.js";
 import { resolveSegment } from "../../src/core/video/segment.js";
 import { inspectWebp, totalDurationMs } from "../../src/core/webp/inspect.js";
 import { makeTempDir, makeVideo } from "../helpers/fixtures.js";
@@ -78,7 +78,26 @@ describe("encodeVideo → animated WebP", () => {
 
     const info = inspectWebp(await readFile(out));
     expect(info.canvasWidth).toBe(512);
-    expect(info.frames.length).toBeGreaterThanOrEqual(44);
-    expect(info.frames.length).toBeLessThanOrEqual(46);
+    // 3 s at the 20 fps default
+    expect(info.frames.length).toBeGreaterThanOrEqual(59);
+    expect(info.frames.length).toBeLessThanOrEqual(61);
+  });
+});
+
+describe("conditional replenishment (opaque stickers only)", () => {
+  it("is used for opaque output and never for transparent padding", () => {
+    const base = { input: "in.mp4", output: "o.webp", startSec: 0, durationSec: 3 };
+    const on = buildVideoArgs({ ...base, fit: "crop", replenish: true });
+    expect(on).toContain("-cr_threshold");
+    expect(on.join(" ")).toMatch(/format=yuv420p -an/);
+    const off = buildVideoArgs({ ...base, fit: "pad", background: "transparent" });
+    expect(off).not.toContain("-cr_threshold");
+    expect(off.join(" ")).not.toMatch(/format=yuv420p/);
+  });
+
+  it("detects pixel formats that can carry alpha", () => {
+    for (const f of ["yuva420p", "rgba", "bgra", "argb", "gbrap", "ya8", "pal8", undefined])
+      expect(hasAlphaChannel(f), String(f)).toBe(true);
+    for (const f of ["yuv420p", "yuvj420p", "yuv422p10le", "nv12", "rgb24"]) expect(hasAlphaChannel(f), f).toBe(false);
   });
 });

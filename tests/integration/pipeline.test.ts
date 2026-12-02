@@ -130,7 +130,7 @@ describe("convertToSoundSticker", () => {
     expect(r.stats.sticker.withinLimit).toBe(true);
     const info = inspectWebp(buf);
     expect(info).toMatchObject({ animated: true, hasExif: true, canvasWidth: 512 });
-    expect(info.frames.length).toBe(30);
+    expect(info.frames.length).toBe(40); // 2 s at the 20 fps target
     expect(parseStickerExif(readExif(buf) as Buffer)).toEqual(r.stats.sticker.metadata);
 
     // Cross-check with libwebp's own tool (if installed): valid container + same EXIF bytes.

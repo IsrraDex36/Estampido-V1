@@ -12,6 +12,8 @@ export interface MediaInfo {
   hasVideo: boolean;
   hasAudio: boolean;
   videoCodec?: string;
+  /** Video pixel format, e.g. "yuv420p", "yuva420p" (alpha). */
+  pixFmt?: string;
   audioCodec?: string;
   /** ffprobe container name, e.g. "mov,mp4,…", "gif", "png_pipe". */
   formatName?: string;
@@ -39,6 +41,12 @@ export type MediaKind = "video" | "animated" | "image";
 
 const ANIMATED_CODECS = new Set(["gif", "webp_anim", "apng"]);
 
+/** Can this pixel format carry transparency? Unknown → assume it can. Pure. */
+export function hasAlphaChannel(pixFmt: string | undefined): boolean {
+  if (!pixFmt) return true;
+  return /^(yuva|rgba|bgra|argb|abgr|gbrap|ya)|pal8/.test(pixFmt);
+}
+
 export function classifyMedia(info: Pick<MediaInfo, "videoCodec" | "formatName">): MediaKind {
   const codec = info.videoCodec ?? "";
   const format = info.formatName ?? "";
@@ -50,6 +58,7 @@ export function classifyMedia(info: Pick<MediaInfo, "videoCodec" | "formatName">
 const streamSchema = z.object({
   codec_type: z.string(),
   codec_name: z.string().optional(),
+  pix_fmt: z.string().optional(),
   width: z.number().optional(),
   height: z.number().optional(),
   avg_frame_rate: z.string().optional(),
@@ -119,6 +128,7 @@ export function parseProbeOutput(json: string): MediaInfo {
     hasVideo: Boolean(video),
     hasAudio: Boolean(audio),
     videoCodec: video?.codec_name,
+    pixFmt: video?.pix_fmt,
     audioCodec: audio?.codec_name,
     formatName: data.format.format_name,
   };

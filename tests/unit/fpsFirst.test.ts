@@ -70,6 +70,25 @@ describe("fitFpsFirst — 14–15 fps standard", () => {
     expect(r).toMatchObject({ fps: 10, belowStandard: false });
   });
 
+  it("spends the budget: the best look that still affords the chosen fps", async () => {
+    // Pick lands on the lightest look keeping the standard; a heavier one also fits at that fps.
+    const r = await fitFpsFirst(model(4000), { durationSec: 5, maxFps: 20, maxBytes: KB500, standardFps: 15 });
+    expect(r.withinLimit).toBe(true);
+    expect(r.fps).toBeGreaterThanOrEqual(15);
+    const heavier = DEFAULT_LOOKS.findIndex((l) => l.quality === r.quality && l.detail === r.detail) - 1;
+    if (heavier >= 0) {
+      const l = DEFAULT_LOOKS[heavier] as Look;
+      const bytes = await model(4000)({ ...l, fps: r.fps, durationSec: 5, final: false });
+      expect(bytes).toBeGreaterThan(KB500 * 0.95); // the next better look would not have fit
+    }
+  });
+
+  it("prefers the target fps over a slightly better look (up to two steps lighter)", async () => {
+    const r = await fitFpsFirst(model(3000), { durationSec: 4, maxFps: 20, maxBytes: KB500, standardFps: 15 });
+    expect(r.fps).toBe(20);
+    expect(r.withinLimit).toBe(true);
+  });
+
   it("too long for the limit even at the lightest look: drops below the standard, flagged, still fits", async () => {
     const log: EncodeRequest[] = [];
     const r = await fitFpsFirst(model(6000, log), {
@@ -81,7 +100,7 @@ describe("fitFpsFirst — 14–15 fps standard", () => {
     });
     expect(r.withinLimit).toBe(true);
     expect(r.belowStandard).toBe(true);
-    expect(r).toMatchObject({ quality: 5, detail: 256 }); // every other lever used first
+    expect(r).toMatchObject(DEFAULT_LOOKS.at(-1) as Look); // every other lever used first
     expect(r.fps).toBeGreaterThanOrEqual(0.5);
     expect(log.filter((x) => x.final).length).toBeLessThanOrEqual(3);
   });
