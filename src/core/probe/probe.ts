@@ -41,12 +41,6 @@ export type MediaKind = "video" | "animated" | "image";
 
 const ANIMATED_CODECS = new Set(["gif", "webp_anim", "apng"]);
 
-/** Can this pixel format carry transparency? Unknown → assume it can. Pure. */
-export function hasAlphaChannel(pixFmt: string | undefined): boolean {
-  if (!pixFmt) return true;
-  return /^(yuva|rgba|bgra|argb|abgr|gbrap|ya)|pal8/.test(pixFmt);
-}
-
 export function classifyMedia(info: Pick<MediaInfo, "videoCodec" | "formatName">): MediaKind {
   const codec = info.videoCodec ?? "";
   const format = info.formatName ?? "";

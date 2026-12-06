@@ -7,10 +7,11 @@ import type { FitResult } from "./fitToSize.js";
  * (15 fps) while there is another way to save bytes. The levers, in order:
  *
  * 1. libwebp quality (75 → 30) at full detail.
- * 2. Quality and detail together: the 512×512 canvas is kept (WhatsApp
- *    requires it), but the picture is drawn from a smaller image (448 → 224
- *    px) while quality goes down to 0. A sticker shows at ~190 px in the
- *    chat, and conditional replenishment keeps still areas clean even at q0.
+ * 2. Detail: the 512×512 canvas is kept (WhatsApp requires it), but the
+ *    picture is drawn from a smaller image (448 → 256 px). A sticker shows at
+ *    ~190 px in the chat, so this is barely visible, and it saves far more
+ *    than dropping quality further (measured: 10 s busy clip at 15 fps,
+ *    512 px q20 = 616 KB, 256 px q5 = 418 KB).
  * 3. Only if even the lightest look can't hold 15 fps (long clips) does the
  *    frame rate go below the standard; the result is flagged so the user is
  *    told why and how to fix it (shorter clip or «hq»).
@@ -40,11 +41,8 @@ export interface Look {
 }
 
 /**
- * Best-looking first; each one lighter than the previous. With conditional
- * replenishment (encodeVideo) even quality 0–2 stays clean where nothing
- * moves, so the bottom of the ladder is low quality at moderate detail rather
- * than tiny pictures: measured on a 10 s busy clip at 470 KB, 20 fps at
- * q0/256 px scores SSIM 0.65 where the old 15 fps q5/256 px scored 0.46.
+ * Best-looking first; each one lighter than the previous. Quality floor is 5:
+ * below it libwebp's 16 px macroblocks show as visible squares.
  */
 export const DEFAULT_LOOKS: readonly Look[] = [
   { quality: 75, detail: 512 },
@@ -52,14 +50,12 @@ export const DEFAULT_LOOKS: readonly Look[] = [
   { quality: 45, detail: 512 },
   { quality: 30, detail: 512 },
   { quality: 30, detail: 448 },
+  { quality: 30, detail: 384 },
   { quality: 20, detail: 384 },
-  { quality: 12, detail: 384 },
+  { quality: 20, detail: 320 },
   { quality: 12, detail: 320 },
-  { quality: 5, detail: 320 },
-  { quality: 2, detail: 320 },
-  { quality: 2, detail: 256 },
-  { quality: 0, detail: 256 },
-  { quality: 0, detail: 224 },
+  { quality: 12, detail: 256 },
+  { quality: 5, detail: 256 },
 ];
 
 export interface FpsFirstOptions {
